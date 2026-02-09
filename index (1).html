@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Culture Survey Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.2/babel.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Pretendard','Noto Sans KR',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F5F6FA;color:#111827}
+button{font-family:inherit}
+select{font-family:inherit}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useMemo}=React;
+
+const TEAMS=["경영지원팀","마케팅팀","개발팀","영업팀","인사팀","재무팀","디자인팀","CS팀","전략기획팀","품질관리팀"];
+const GENDERS=["남","여"];
+const AGE_RANGES=["20대","30대","40대","50대"];
+const TENURE_RANGES=["1년 미만","1~3년","3~5년","5~10년","10년 이상"];
+const ROLES=["사원","대리","과장","차장","부장"];
+
+const OBJ_QS=[
+  {id:"obj1",text:"전반적인 직무 만족도"},
+  {id:"obj2",text:"팀장 리더십 만족도"},
+  {id:"obj3",text:"조직문화 만족도"},
+  {id:"obj4",text:"부서 간 협업 만족도"},
+  {id:"obj5",text:"워라밸 및 복리후생 만족도"},
+  {id:"obj6",text:"성장 기회 및 비전 공감도"},
+];
+
+const QS=[
+  {id:"q1",text:"우리 조직의 문화에 대해 어떻게 생각하시나요?"},
+  {id:"q2",text:"팀장의 리더십에 대해 자유롭게 의견을 말씀해주세요."},
+  {id:"q3",text:"업무 프로세스에서 개선이 필요한 점은 무엇인가요?"},
+  {id:"q4",text:"동료들과의 협업 경험에 대해 말씀해주세요."},
+  {id:"q5",text:"워라밸 및 복리후생에 대한 의견을 말씀해주세요."},
+  {id:"q6",text:"회사의 성장과 비전에 대해 어떻게 생각하시나요?"},
+];
+
+const KW={
+  q1:[{k:"소통",d:"부서 간/상하 간 소통 및 커뮤니케이션 문화",c:"#3B82F6"},{k:"수평문화",d:"수평적 조직문화와 자유로운 의견 개진",c:"#8B5CF6"},{k:"경직성",d:"관료적이고 경직된 문화, 보수적 분위기",c:"#EF4444"},{k:"다양성",d:"구성원 다양성 존중 및 포용적 문화",c:"#10B981"},{k:"성과주의",d:"성과 중심 문화와 경쟁 분위기",c:"#F59E0B"}],
+  q2:[{k:"코칭",d:"팀장의 성장 지원과 코칭 역량",c:"#3B82F6"},{k:"의사결정",d:"팀장의 의사결정 방식과 투명성",c:"#8B5CF6"},{k:"공정성",d:"업무 배분과 평가의 공정성",c:"#EF4444"},{k:"권위주의",d:"일방적 지시와 권위적 리더십 스타일",c:"#F59E0B"},{k:"신뢰",d:"팀원과의 신뢰 관계 및 지지",c:"#10B981"}],
+  q3:[{k:"비효율",d:"불필요한 보고/회의/결재 등 비효율적 프로세스",c:"#EF4444"},{k:"시스템",d:"업무 시스템/도구의 개선 필요성",c:"#3B82F6"},{k:"협업",d:"부서 간 협업 프로세스 개선",c:"#8B5CF6"},{k:"자율성",d:"업무 자율성과 재량권 부여",c:"#10B981"},{k:"교육",d:"역량 개발 및 교육 기회 확대",c:"#F59E0B"}],
+  q4:[{k:"팀워크",d:"팀 내 협력과 시너지 경험",c:"#10B981"},{k:"갈등",d:"동료 간 갈등이나 불화 경험",c:"#EF4444"},{k:"지식공유",d:"업무 지식 및 노하우 공유 문화",c:"#3B82F6"},{k:"사일로",d:"부서 이기주의와 칸막이 문화",c:"#F59E0B"},{k:"존중",d:"서로에 대한 존중과 배려",c:"#8B5CF6"}],
+  q5:[{k:"야근",d:"야근/초과근무 및 근무시간 관련",c:"#EF4444"},{k:"유연근무",d:"재택근무/유연근무제 관련",c:"#3B82F6"},{k:"복지제도",d:"복리후생 제도 전반에 대한 의견",c:"#8B5CF6"},{k:"휴가",d:"휴가 사용 자유도 및 눈치 문화",c:"#F59E0B"},{k:"급여",d:"보상 수준 및 급여 체계",c:"#10B981"}],
+  q6:[{k:"비전공감",d:"회사 비전에 대한 공감과 동기부여",c:"#10B981"},{k:"불확실성",d:"회사 미래에 대한 불안과 불확실성",c:"#EF4444"},{k:"성장기회",d:"개인 커리어 성장 기회",c:"#3B82F6"},{k:"혁신",d:"혁신 추구와 변화 대응 역량",c:"#8B5CF6"},{k:"안정성",d:"고용 안정성과 지속 가능성",c:"#F59E0B"}],
+};
+
+const SENTS=["매우 긍정","긍정","중립","부정","매우 부정"];
+const SC={"매우 긍정":"#047857","긍정":"#10B981","중립":"#9CA3AF","부정":"#F87171","매우 부정":"#DC2626"};
+const SBG={"매우 긍정":"#ECFDF5","긍정":"#F0FDF4","중립":"#F9FAFB","부정":"#FEF2F2","매우 부정":"#FEE2E2"};
+const SE={"매우 긍정":"😍","긍정":"🙂","중립":"😐","부정":"😟","매우 부정":"😡"};
+
+const RT={
+  q1:{"매우 긍정":["정말 좋은 조직문화를 가지고 있다고 생각합니다. 자유롭게 의견을 나눌 수 있고 서로 존중하는 분위기가 좋습니다.","우리 회사의 수평적인 문화가 자랑스럽습니다. 누구나 목소리를 낼 수 있는 환경이 잘 갖춰져 있어요.","입사 이후 가장 만족스러운 것이 조직문화입니다. 다양성을 존중하고 열린 소통이 가능합니다."],"긍정":["전반적으로 소통이 잘 되는 편입니다. 다만 부서 간 소통은 조금 더 개선이 필요해 보여요.","자유로운 분위기에서 일할 수 있어 좋습니다. 점점 더 나아지고 있다고 느낍니다.","괜찮은 편이에요. 의견을 말하면 들어주려는 자세가 있어서 좋습니다."],"중립":["보통이라고 생각합니다.","특별히 좋거나 나쁘지 않습니다.","그냥 무난합니다.","딱히 할 말 없음","보통"],"부정":["소통이 부족하다고 느낍니다. 위에서 아래로 일방적인 전달이 많고 피드백이 잘 반영되지 않습니다.","표면적으로는 수평문화라고 하지만 실제로는 보수적인 분위기가 강합니다.","부서 간 칸막이가 심하고 정보 공유가 잘 되지 않는 점이 아쉽습니다."],"매우 부정":["형식적인 소통만 있을 뿐 진정한 의미의 소통은 전혀 이루어지지 않고 있습니다. 의견을 내면 불이익을 받을까 두렵습니다.","조직문화가 매우 경직되어 있습니다. 권위적이고 상명하복 식의 문화가 팽배해 있어 숨이 막힙니다.","완전히 닫혀있는 문화입니다. 건의사항을 올려도 무시당하고 변화의 의지가 전혀 보이지 않습니다."]},
+  q2:{"매우 긍정":["팀장님의 리더십이 정말 훌륭합니다. 성장할 수 있도록 코칭해주시고 항상 응원해주십니다.","팀장님은 늘 공정하게 업무를 배분하시고 팀원 한 명 한 명에게 관심을 가져주십니다."],"긍정":["팀장님이 대체로 잘 이끌어 주시는 편입니다. 의사결정이 투명하고 합리적입니다.","리더십에 만족하고 있습니다. 가끔 바쁘실 때 소통이 줄어드는 점만 아쉽습니다."],"중립":["보통입니다.","딱히 불만은 없습니다.","무난합니다."],"부정":["업무 배분이 불공정하다고 느낍니다. 특정 팀원에게만 업무가 몰리는 경향이 있습니다.","팀장의 의사결정 과정이 투명하지 않습니다. 왜 그런 결정을 내렸는지 설명이 부족합니다."],"매우 부정":["팀장의 리더십이 매우 권위적입니다. 반대 의견을 내면 불이익을 받습니다. 심리적 안전감이 전혀 없습니다.","팀장이 책임은 회피하면서 성과는 독점합니다. 팀원들의 기여를 인정하지 않습니다."]},
+  q3:{"매우 긍정":["최근 업무 프로세스가 많이 개선되어 효율성이 크게 높아졌습니다. 디지털 전환 노력이 눈에 보입니다."],"긍정":["대체로 잘 되어 있지만 보고 체계가 조금 더 간소화되면 좋겠습니다."],"중립":["보통입니다.","특별히 개선할 점은 모르겠습니다."],"부정":["불필요한 회의가 너무 많습니다. 회의를 위한 회의가 반복되고 있어 실질적인 업무 시간이 부족합니다.","결재 프로세스가 너무 복잡합니다. 간단한 것도 여러 단계를 거쳐야 해서 속도가 느립니다."],"매우 부정":["업무 프로세스가 완전히 비효율적입니다. 같은 보고서를 여러 형식으로 반복 작성해야 하고 결재에 일주일이 걸립니다."]},
+  q4:{"매우 긍정":["동료들과의 협업이 매우 원활합니다. 서로 도움을 주고받는 문화가 잘 형성되어 있어 일하기 좋습니다."],"긍정":["팀 내 협업은 잘 되는 편입니다. 동료들이 친절하고 도움을 잘 줍니다."],"중립":["보통입니다.","그냥 그래요."],"부정":["부서 간 협업이 어렵습니다. 서로의 업무에 대한 이해가 부족하고 책임을 떠넘기는 경우가 있습니다."],"매우 부정":["협업이라는 것이 존재하지 않습니다. 모두가 자기 일만 하고 도움을 요청하면 귀찮아합니다."]},
+  q5:{"매우 긍정":["워라밸이 정말 잘 지켜지고 있습니다. 유연근무제와 다양한 복지 혜택에 매우 만족합니다."],"긍정":["재택근무 제도가 있어서 좋습니다. 전반적으로 워라밸은 괜찮은 편입니다."],"중립":["보통입니다.","그럭저럭입니다."],"부정":["야근이 너무 잦습니다. 정시 퇴근하면 눈치를 주는 분위기가 있어서 불편합니다.","휴가를 자유롭게 쓰기 어렵습니다. 눈치가 보이고 승인 과정이 복잡합니다."],"매우 부정":["워라밸이 최악입니다. 매일 야근이고 주말 출근도 강요됩니다. 복지혜택은 있으나마나입니다."]},
+  q6:{"매우 긍정":["회사의 비전에 깊이 공감하며 함께 성장하고 있다는 느낌을 받습니다. 미래가 기대됩니다."],"긍정":["성장 가능성이 있다고 봅니다. 방향성은 좋다고 생각합니다."],"중립":["잘 모르겠습니다.","보통이라고 생각합니다."],"부정":["비전이 명확하지 않습니다. 회사가 어디로 가고 있는지 구성원들이 잘 모릅니다.","성장 기회가 부족합니다. 개인의 커리어 발전에 대한 지원이 부족합니다."],"매우 부정":["회사의 미래가 매우 불안합니다. 경영진의 비전이 보이지 않고 구조조정 소문만 돌고 있습니다."]},
+};
+
+function genData(n=300){
+  const d=[];
+  for(let i=0;i<n;i++){
+    const team=TEAMS[~~(Math.random()*TEAMS.length)];
+    const gender=GENDERS[~~(Math.random()*2)];
+    const age=AGE_RANGES[~~(Math.random()*4)];
+    const tenure=TENURE_RANGES[~~(Math.random()*5)];
+    const role=ROLES[~~(Math.random()*5)];
+    const os={};OBJ_QS.forEach(q=>{os[q.id]=~~(Math.random()*5)+1;});
+    const rs={};
+    QS.forEach(q=>{
+      const r=Math.random();
+      let s;if(r<.08)s="매우 긍정";else if(r<.3)s="긍정";else if(r<.5)s="중립";else if(r<.8)s="부정";else s="매우 부정";
+      const ts=RT[q.id]?.[s]||["응답 없음"];
+      const txt=ts[~~(Math.random()*ts.length)];
+      const kws=KW[q.id]||[];
+      const akw=kws[~~(Math.random()*kws.length)];
+      rs[q.id]={text:txt,sentiment:s,keyword:akw};
+    });
+    d.push({id:i+1,team,gender,age,tenure,role,objectiveScores:os,responses:rs});
+  }
+  return d;
+}
+
+const Badge=({s})=>(
+  <span style={{display:"inline-flex",alignItems:"center",gap:4,padding:"2px 10px",borderRadius:999,fontSize:11,fontWeight:600,color:SC[s],background:SBG[s],border:`1px solid ${SC[s]}30`}}>
+    <span style={{fontSize:12}}>{SE[s]}</span>{s}
+  </span>
+);
+
+const Bar=({score,label})=>{
+  const p=(score/5)*100;
+  const c=score>=4?"#059669":score>=3?"#F59E0B":"#DC2626";
+  return(
+    <div style={{flex:1,minWidth:180}}>
+      <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+        <span style={{fontSize:12,color:"#4B5563",fontWeight:500}}>{label}</span>
+        <span style={{fontSize:13,fontWeight:800,color:c}}>{score.toFixed(2)}<span style={{fontSize:10,color:"#9CA3AF",fontWeight:500}}> /5</span></span>
+      </div>
+      <div style={{height:8,background:"#F3F4F6",borderRadius:4,overflow:"hidden"}}>
+        <div style={{height:"100%",width:p+"%",background:"linear-gradient(90deg,"+c+"CC,"+c+")",borderRadius:4,transition:"width 0.4s"}}/>
+      </div>
+    </div>
+  );
+};
+
+function App(){
+  const[data]=useState(()=>genData(300));
+  const[selQ,setSelQ]=useState("q1");
+  const[selKW,setSelKW]=useState([]);
+  const[selSent,setSelSent]=useState([]);
+  const[fil,setFil]=useState({team:"",gender:"",age:"",tenure:"",role:""});
+  const[sortObj,setSortObj]=useState("");
+  const[sortOrd,setSortOrd]=useState("asc");
+  const[view,setView]=useState("list");
+  const[expTeam,setExpTeam]=useState(null);
+  const[page,setPage]=useState(1);
+  const PP=30;
+
+  const togKW=k=>{setSelKW(p=>p.includes(k)?p.filter(x=>x!==k):[...p,k]);setPage(1);};
+  const togSent=s=>{setSelSent(p=>p.includes(s)?p.filter(x=>x!==s):[...p,s]);setPage(1);};
+
+  const fd=useMemo(()=>{
+    let d=[...data];
+    if(fil.team)d=d.filter(r=>r.team===fil.team);
+    if(fil.gender)d=d.filter(r=>r.gender===fil.gender);
+    if(fil.age)d=d.filter(r=>r.age===fil.age);
+    if(fil.tenure)d=d.filter(r=>r.tenure===fil.tenure);
+    if(fil.role)d=d.filter(r=>r.role===fil.role);
+    if(selKW.length)d=d.filter(r=>selKW.includes(r.responses[selQ]?.keyword?.k));
+    if(selSent.length)d=d.filter(r=>selSent.includes(r.responses[selQ]?.sentiment));
+    if(sortObj)d.sort((a,b)=>sortOrd==="asc"?a.objectiveScores[sortObj]-b.objectiveScores[sortObj]:b.objectiveScores[sortObj]-a.objectiveScores[sortObj]);
+    return d;
+  },[data,fil,selKW,selSent,selQ,sortObj,sortOrd]);
+
+  const pd=useMemo(()=>fd.slice((page-1)*PP,page*PP),[fd,page]);
+  const tp=Math.ceil(fd.length/PP);
+
+  const avgObj=useMemo(()=>{
+    const s={};OBJ_QS.forEach(q=>{const v=fd.map(r=>r.objectiveScores[q.id]);s[q.id]=v.length?v.reduce((a,b)=>a+b,0)/v.length:0;});return s;
+  },[fd]);
+
+  const sentSt=useMemo(()=>{
+    const s={};SENTS.forEach(x=>s[x]=0);fd.forEach(r=>{const st=r.responses[selQ]?.sentiment;if(st)s[st]++;});return s;
+  },[fd,selQ]);
+
+  const kwSt=useMemo(()=>{
+    const s={};(KW[selQ]||[]).forEach(x=>s[x.k]=0);fd.forEach(r=>{const k=r.responses[selQ]?.keyword?.k;if(k)s[k]=(s[k]||0)+1;});return s;
+  },[fd,selQ]);
+
+  const teamSum=useMemo(()=>{
+    const t={};
+    fd.forEach(r=>{
+      if(!t[r.team]){t[r.team]={n:0,sents:{},g:{},a:{},tn:{},ro:{},os:{},rs:[]};SENTS.forEach(s=>t[r.team].sents[s]=0);OBJ_QS.forEach(q=>t[r.team].os[q.id]=[]);}
+      const x=t[r.team];x.n++;
+      const st=r.responses[selQ]?.sentiment;if(st)x.sents[st]++;
+      x.g[r.gender]=(x.g[r.gender]||0)+1;x.a[r.age]=(x.a[r.age]||0)+1;x.tn[r.tenure]=(x.tn[r.tenure]||0)+1;x.ro[r.role]=(x.ro[r.role]||0)+1;
+      OBJ_QS.forEach(q=>x.os[q.id].push(r.objectiveScores[q.id]));x.rs.push(r);
+    });return t;
+  },[fd,selQ]);
+
+  const cQ=QS.find(q=>q.id===selQ);
+  const cKW=KW[selQ]||[];
+  const oAvg=useMemo(()=>{const v=Object.values(avgObj);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0;},[avgObj]);
+  const bstyle={padding:"6px 14px",borderRadius:8,fontSize:11,fontWeight:600,cursor:"pointer",border:"1.5px solid",transition:"all 0.15s"};
+
+  return(
+    <div style={{minHeight:"100vh",background:"#F5F6FA",color:"#111827"}}>
+
+      {/* Header */}
+      <div style={{background:"linear-gradient(135deg,#0C1222,#1A2540,#0C1222)",padding:"28px 0 22px"}}>
+        <div style={{maxWidth:1360,margin:"0 auto",padding:"0 32px",display:"flex",alignItems:"center",gap:14}}>
+          <div style={{width:40,height:40,borderRadius:12,background:"linear-gradient(135deg,#6366F1,#A78BFA)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,boxShadow:"0 4px 14px #6366F140"}}>📊</div>
+          <div>
+            <h1 style={{fontSize:21,fontWeight:800,color:"#fff",margin:0,letterSpacing:-.5}}>Culture Survey Analytics</h1>
+            <p style={{fontSize:12,color:"#94A3B8",margin:"2px 0 0"}}>AI 기반 주관식 응답 분석 · 키워드 자동 분류 · 5단계 감성 분석 · 인구통계 필터링</p>
+          </div>
+          <div style={{marginLeft:"auto",display:"flex",gap:16,alignItems:"center"}}>
+            <div style={{textAlign:"center"}}><div style={{fontSize:10,color:"#64748B",fontWeight:600}}>응답자</div><div style={{fontSize:22,fontWeight:800,color:"#fff"}}>{fd.length}<span style={{fontSize:12,color:"#64748B"}}>/{data.length}</span></div></div>
+            <div style={{width:1,height:32,background:"#334155"}}/>
+            <div style={{textAlign:"center"}}><div style={{fontSize:10,color:"#64748B",fontWeight:600}}>종합 평균</div><div style={{fontSize:22,fontWeight:800,color:oAvg>=3.5?"#34D399":oAvg>=2.5?"#FBBF24":"#F87171"}}>{oAvg.toFixed(2)}</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div style={{maxWidth:1360,margin:"0 auto",padding:"20px 32px 60px"}}>
+
+        {/* 객관식 6문항 */}
+        <div style={{background:"#fff",borderRadius:16,padding:"20px 24px",marginBottom:16,border:"1px solid #E5E7EB",boxShadow:"0 1px 3px #0000000A"}}>
+          <div style={{fontSize:13,fontWeight:800,color:"#0F172A",marginBottom:14,display:"flex",alignItems:"center",gap:8}}>
+            <span style={{background:"#EEF2FF",color:"#4338CA",fontSize:11,fontWeight:700,padding:"3px 10px",borderRadius:6}}>객관식</span>
+            문항별 평균 점수 (5점 만점)
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:"14px 24px"}}>
+            {OBJ_QS.map(q=><Bar key={q.id} score={avgObj[q.id]} label={q.text}/>)}
+          </div>
+        </div>
+
+        {/* 주관식 질문 선택 */}
+        <div style={{background:"#fff",borderRadius:16,padding:"16px 24px",marginBottom:16,border:"1px solid #E5E7EB",boxShadow:"0 1px 3px #0000000A"}}>
+          <div style={{fontSize:13,fontWeight:800,color:"#0F172A",marginBottom:12,display:"flex",alignItems:"center",gap:8}}>
+            <span style={{background:"#FFF7ED",color:"#C2410C",fontSize:11,fontWeight:700,padding:"3px 10px",borderRadius:6}}>주관식</span>
+            분석할 질문 선택
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:6}}>
+            {QS.map(q=>{
+              const a=selQ===q.id;
+              return(
+                <button key={q.id} onClick={()=>{setSelQ(q.id);setSelKW([]);setSelSent([]);setPage(1);}} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 16px",borderRadius:10,border:"1.5px solid "+(a?"#6366F1":"#E5E7EB"),background:a?"#EEF2FF":"#FAFAFA",cursor:"pointer",textAlign:"left",transition:"all .15s"}}>
+                  <span style={{fontSize:11,fontWeight:800,color:a?"#fff":"#6366F1",background:a?"#4338CA":"#EEF2FF",padding:"3px 10px",borderRadius:6,flexShrink:0}}>{q.id.toUpperCase()}</span>
+                  <span style={{fontSize:13,fontWeight:a?700:500,color:a?"#1E1B4B":"#4B5563"}}>{q.text}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 인구통계 필터 */}
+        <div style={{background:"#fff",borderRadius:16,padding:"16px 24px",marginBottom:16,border:"1px solid #E5E7EB",boxShadow:"0 1px 3px #0000000A"}}>
+          <div style={{fontSize:11,fontWeight:700,color:"#6B7280",letterSpacing:1,marginBottom:10}}>👥 인구통계 필터</div>
+          <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
+            {[{l:"소속팀",k:"team",o:TEAMS},{l:"성별",k:"gender",o:GENDERS},{l:"연령대",k:"age",o:AGE_RANGES},{l:"연차",k:"tenure",o:TENURE_RANGES},{l:"직급",k:"role",o:ROLES}].map(f=>(
+              <div key={f.k} style={{display:"flex",flexDirection:"column",gap:3}}>
+                <label style={{fontSize:10,fontWeight:700,color:"#9CA3AF"}}>{f.l}</label>
+                <select value={fil[f.k]} onChange={e=>{setFil({...fil,[f.k]:e.target.value});setPage(1);}} style={{padding:"7px 10px",borderRadius:8,border:"1px solid #D1D5DB",fontSize:12,color:"#374151",background:"#fff",cursor:"pointer",outline:"none",minWidth:110}}>
+                  <option value="">전체</option>
+                  {f.o.map(o=><option key={o} value={o}>{o}</option>)}
+                </select>
+              </div>
+            ))}
+            {Object.values(fil).some(Boolean)&&<button onClick={()=>{setFil({team:"",gender:"",age:"",tenure:"",role:""});setPage(1);}} style={{alignSelf:"flex-end",padding:"7px 14px",borderRadius:8,border:"1px solid #FCA5A5",background:"#FEF2F2",color:"#DC2626",fontSize:11,fontWeight:700,cursor:"pointer"}}>✕ 초기화</button>}
+          </div>
+        </div>
+
+        {/* 키워드 + 감성 분석 */}
+        <div style={{display:"flex",gap:16,marginBottom:16,flexWrap:"wrap"}}>
+          <div style={{flex:"1 1 420px",background:"#fff",borderRadius:16,padding:"16px 20px",border:"1px solid #E5E7EB",boxShadow:"0 1px 3px #0000000A"}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#6B7280",letterSpacing:1,marginBottom:10}}>🏷️ AI 키워드 분류 <span style={{fontSize:10,color:"#A5B4FC",fontWeight:500}}>클릭하여 필터링</span></div>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
+              {cKW.map(kw=>{const a=selKW.includes(kw.k);return(
+                <button key={kw.k} onClick={()=>togKW(kw.k)} style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 14px",borderRadius:8,fontSize:12,fontWeight:700,cursor:"pointer",color:a?"#fff":kw.c,background:a?kw.c:kw.c+"12",border:"1.5px solid "+(a?kw.c:kw.c+"40"),transition:"all .15s"}}>{kw.k} <span style={{fontSize:10,opacity:.8}}>({kwSt[kw.k]||0})</span></button>
+              );})}
+              {selKW.length>0&&<button onClick={()=>{setSelKW([]);setPage(1);}} style={{padding:"5px 10px",borderRadius:8,border:"1px solid #E5E7EB",background:"#F9FAFB",color:"#9CA3AF",fontSize:11,cursor:"pointer"}}>초기화</button>}
+            </div>
+            <div style={{display:"flex",flexDirection:"column",gap:3}}>
+              {cKW.map(kw=>(
+                <div key={kw.k} style={{fontSize:11,color:"#6B7280",display:"flex",alignItems:"center",gap:6}}>
+                  <span style={{width:8,height:8,borderRadius:4,background:kw.c,flexShrink:0}}/><strong style={{color:kw.c}}>{kw.k}</strong><span style={{color:"#9CA3AF"}}>—</span>{kw.d}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{flex:"0 0 320px",background:"#fff",borderRadius:16,padding:"16px 20px",border:"1px solid #E5E7EB",boxShadow:"0 1px 3px #0000000A"}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#6B7280",letterSpacing:1,marginBottom:10}}>😊 감성 분석 (5단계) <span style={{fontSize:10,color:"#A5B4FC",fontWeight:500}}>클릭하여 필터링</span></div>
+            <div style={{display:"flex",flexDirection:"column",gap:5}}>
+              {SENTS.map(s=>{
+                const cnt=sentSt[s]||0;const pct=fd.length?((cnt/fd.length)*100).toFixed(1):0;const a=selSent.includes(s);
+                return(
+                  <button key={s} onClick={()=>togSent(s)} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 12px",borderRadius:10,border:"1.5px solid "+(a?SC[s]:"#E5E7EB"),background:a?SBG[s]:"#fff",cursor:"pointer",transition:"all .15s"}}>
+                    <span style={{fontSize:16,flexShrink:0}}>{SE[s]}</span>
+                    <span style={{fontSize:12,fontWeight:600,color:"#374151",flex:1,textAlign:"left"}}>{s}</span>
+                    <span style={{fontSize:13,fontWeight:800,color:SC[s],minWidth:26,textAlign:"right"}}>{cnt}</span>
+                    <div style={{width:60,height:7,background:"#F3F4F6",borderRadius:4,overflow:"hidden",flexShrink:0}}>
+                      <div style={{width:pct+"%",height:"100%",background:SC[s],borderRadius:4,transition:"width .3s"}}/>
+                    </div>
+                    <span style={{fontSize:10,color:"#9CA3AF",minWidth:36,textAlign:"right"}}>{pct}%</span>
+                  </button>
+                );
+              })}
+            </div>
+            {selSent.length>0&&<button onClick={()=>{setSelSent([]);setPage(1);}} style={{marginTop:8,padding:"5px 12px",borderRadius:8,border:"1px solid #E5E7EB",background:"#F9FAFB",color:"#9CA3AF",fontSize:11,cursor:"pointer",width:"100%"}}>감성 필터 초기화</button>}
+          </div>
+        </div>
+
+        {/* 객관식 점수 정렬 */}
+        <div style={{background:"#fff",borderRadius:16,padding:"14px 20px",marginBottom:16,border:"1px solid #E5E7EB",boxShadow:"0 1px 3px #0000000A"}}>
+          <div style={{fontSize:11,fontWeight:700,color:"#6B7280",letterSpacing:1,marginBottom:8}}>📋 객관식 점수 기준 정렬</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+            {OBJ_QS.map(q=>{const a=sortObj===q.id;return(
+              <button key={q.id} onClick={()=>{setSortObj(a?"":q.id);setPage(1);}} style={{...bstyle,borderColor:a?"#6366F1":"#E5E7EB",background:a?"#EEF2FF":"#fff",color:a?"#4338CA":"#6B7280"}}>{q.text}</button>
+            );})}
+            {sortObj&&<button onClick={()=>setSortOrd(sortOrd==="asc"?"desc":"asc")} style={{...bstyle,borderColor:"#6366F1",background:"#4338CA",color:"#fff"}}>{sortOrd==="asc"?"↑ 낮은 점수순":"↓ 높은 점수순"}</button>}
+          </div>
+        </div>
+
+        {/* View Toggle */}
+        <div style={{display:"flex",gap:8,marginBottom:14}}>
+          {[{k:"list",i:"📝",l:"개별 응답"},{k:"team",i:"🏢",l:"소속팀별 요약"}].map(m=>(
+            <button key={m.k} onClick={()=>setView(m.k)} style={{padding:"9px 22px",borderRadius:10,fontSize:13,fontWeight:700,cursor:"pointer",border:"1.5px solid",borderColor:view===m.k?"#6366F1":"#D1D5DB",background:view===m.k?"#4338CA":"#fff",color:view===m.k?"#fff":"#6B7280",transition:"all .15s"}}>{m.i} {m.l}</button>
+          ))}
+          <div style={{marginLeft:"auto",fontSize:12,color:"#9CA3AF",alignSelf:"center"}}>필터 결과: <strong style={{color:"#4338CA"}}>{fd.length}</strong>건</div>
+        </div>
+
+        {/* LIST VIEW */}
+        {view==="list"?(
+          <React.Fragment>
+            <div style={{display:"flex",flexDirection:"column",gap:8}}>
+              {pd.map(r=>{
+                const resp=r.responses[selQ];
+                return(
+                  <div key={r.id} style={{background:"#fff",borderRadius:12,padding:"14px 18px",border:"1px solid #E5E7EB",borderLeft:"4px solid "+(resp?.keyword?.c||"#D1D5DB")}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:6,flexWrap:"wrap",gap:6}}>
+                      <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap"}}>
+                        <span style={{fontSize:10,fontWeight:800,color:"#fff",background:"#374151",padding:"2px 8px",borderRadius:5}}>#{r.id}</span>
+                        {[r.team,r.gender,r.age,r.tenure,r.role].map((v,i)=><span key={i} style={{fontSize:10,color:"#6B7280",background:"#F3F4F6",padding:"2px 7px",borderRadius:5}}>{v}</span>)}
+                      </div>
+                      <div style={{display:"flex",gap:6,alignItems:"center"}}>
+                        {resp?.keyword&&<span style={{fontSize:10,fontWeight:700,color:resp.keyword.c,background:resp.keyword.c+"12",padding:"2px 9px",borderRadius:5,border:"1px solid "+resp.keyword.c+"30"}}>{resp.keyword.k}</span>}
+                        <Badge s={resp?.sentiment||"중립"}/>
+                      </div>
+                    </div>
+                    <div style={{fontSize:13.5,color:"#1F2937",lineHeight:1.75}}>{resp?.text}</div>
+                    {sortObj&&<div style={{marginTop:6,fontSize:11,color:"#9CA3AF"}}>📋 {OBJ_QS.find(q=>q.id===sortObj)?.text}: <strong style={{color:"#4338CA"}}>{r.objectiveScores[sortObj]}점</strong></div>}
+                  </div>
+                );
+              })}
+              {fd.length===0&&<div style={{textAlign:"center",padding:60,color:"#9CA3AF",fontSize:14}}>해당 조건에 맞는 응답이 없습니다.</div>}
+            </div>
+            {tp>1&&(
+              <div style={{display:"flex",justifyContent:"center",gap:4,marginTop:20}}>
+                <button onClick={()=>setPage(Math.max(1,page-1))} disabled={page===1} style={{padding:"6px 12px",borderRadius:8,border:"1px solid #D1D5DB",background:"#fff",cursor:page===1?"default":"pointer",opacity:page===1?.4:1,fontSize:12}}>← 이전</button>
+                {Array.from({length:Math.min(tp,7)},(_,i)=>{let p;if(tp<=7)p=i+1;else if(page<=4)p=i+1;else if(page>=tp-3)p=tp-6+i;else p=page-3+i;return(
+                  <button key={p} onClick={()=>setPage(p)} style={{padding:"6px 12px",borderRadius:8,fontSize:12,fontWeight:600,cursor:"pointer",border:"1.5px solid "+(page===p?"#6366F1":"#D1D5DB"),background:page===p?"#4338CA":"#fff",color:page===p?"#fff":"#6B7280"}}>{p}</button>
+                );})}
+                <button onClick={()=>setPage(Math.min(tp,page+1))} disabled={page===tp} style={{padding:"6px 12px",borderRadius:8,border:"1px solid #D1D5DB",background:"#fff",cursor:page===tp?"default":"pointer",opacity:page===tp?.4:1,fontSize:12}}>다음 →</button>
+              </div>
+            )}
+          </React.Fragment>
+        ):(
+          /* TEAM VIEW */
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            {Object.entries(teamSum).sort((a,b)=>b[1].n-a[1].n).map(([tn,sm])=>{
+              const ex=expTeam===tn;
+              const neg=(sm.sents["부정"]||0)+(sm.sents["매우 부정"]||0);
+              const pos=(sm.sents["긍정"]||0)+(sm.sents["매우 긍정"]||0);
+              return(
+                <div key={tn} style={{background:"#fff",borderRadius:14,border:"1px solid #E5E7EB",overflow:"hidden",boxShadow:"0 1px 3px #0000000A"}}>
+                  <div onClick={()=>setExpTeam(ex?null:tn)} style={{padding:"16px 20px",cursor:"pointer",background:ex?"#F8FAFC":"#fff",borderBottom:ex?"1px solid #E5E7EB":"none"}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                      <div style={{display:"flex",alignItems:"center",gap:10}}>
+                        <span style={{fontSize:16,fontWeight:800,color:"#0F172A"}}>{tn}</span>
+                        <span style={{fontSize:12,fontWeight:700,color:"#6366F1",background:"#EEF2FF",padding:"2px 10px",borderRadius:20}}>{sm.n}명</span>
+                      </div>
+                      <span style={{fontSize:16,color:"#9CA3AF",transition:"transform .2s",transform:ex?"rotate(180deg)":"none"}}>▼</span>
+                    </div>
+                    <div style={{background:"#F8FAFC",borderRadius:10,padding:"10px 14px",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:"6px 16px",border:"1px solid #F1F5F9",marginBottom:10}}>
+                      {[{l:"성별",d:sm.g},{l:"연령",d:sm.a},{l:"연차",d:sm.tn},{l:"직급",d:sm.ro}].map(x=>(
+                        <div key={x.l} style={{fontSize:11}}><span style={{color:"#9CA3AF",fontWeight:700}}>{x.l}: </span>{Object.entries(x.d).map(([k,v])=><span key={k} style={{color:"#374151",fontWeight:600}}>{k} {v}명 </span>)}</div>
+                      ))}
+                    </div>
+                    <div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+                      <div style={{display:"flex",gap:3}}>
+                        {SENTS.map(s=>{const c=sm.sents[s]||0;const p=sm.n?((c/sm.n)*100):0;return p>0?<div key={s} style={{height:22,width:Math.max(p*1.8,20),borderRadius:4,background:SC[s],display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:"#fff",fontWeight:700}}>{c}</div>:null;})}
+                      </div>
+                      <div style={{fontSize:11,color:"#6B7280"}}>😊 <strong style={{color:"#059669"}}>{pos}</strong> · 😟 <strong style={{color:"#DC2626"}}>{neg}</strong></div>
+                      <div style={{marginLeft:"auto",display:"flex",gap:10,flexWrap:"wrap"}}>
+                        {OBJ_QS.map(q=>{const avg=sm.os[q.id].length?(sm.os[q.id].reduce((a,b)=>a+b,0)/sm.os[q.id].length):0;return(
+                          <span key={q.id} style={{fontSize:10,color:"#9CA3AF"}}>{q.text.replace(" 만족도","").replace(" 공감도","")}: <strong style={{color:avg>=3.5?"#059669":avg>=2.5?"#F59E0B":"#DC2626"}}>{avg.toFixed(1)}</strong></span>
+                        );})}
+                      </div>
+                    </div>
+                  </div>
+                  {ex&&(
+                    <div style={{padding:"12px 20px 16px",display:"flex",flexDirection:"column",gap:6}}>
+                      {sm.rs.map(r=>{
+                        const resp=r.responses[selQ];
+                        return(
+                          <div key={r.id} style={{padding:"10px 14px",borderRadius:8,background:SBG[resp?.sentiment]||"#F9FAFB",borderLeft:"3px solid "+(resp?.keyword?.c||"#D1D5DB")}}>
+                            <div style={{display:"flex",justifyContent:"space-between",marginBottom:4,flexWrap:"wrap",gap:4}}>
+                              <div style={{display:"flex",gap:4,fontSize:10,color:"#9CA3AF"}}><span>{r.gender}</span>·<span>{r.age}</span>·<span>{r.tenure}</span>·<span>{r.role}</span></div>
+                              <div style={{display:"flex",gap:4,alignItems:"center"}}>
+                                {resp?.keyword&&<span style={{fontSize:10,fontWeight:700,color:resp.keyword.c}}>{resp.keyword.k}</span>}
+                                <Badge s={resp?.sentiment||"중립"}/>
+                              </div>
+                            </div>
+                            <div style={{fontSize:13,color:"#1F2937",lineHeight:1.65}}>{resp?.text}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
